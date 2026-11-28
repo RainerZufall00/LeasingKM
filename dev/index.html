@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leasing KM Card – Dev</title>
+<style>
+  body { margin: 0; font-family: Roboto, system-ui, sans-serif; font-size: 14px; }
+  .theme { padding: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; align-items: start; }
+  .light { background: #fafafa; --primary-text-color: #212121; --secondary-text-color: #727272; --card-background-color: #fff; --divider-color: rgba(0,0,0,.12); --primary-color: #03a9f4; }
+  .dark { background: #111111; color-scheme: dark; --primary-text-color: #e1e1e1; --secondary-text-color: #9b9b9b; --card-background-color: #1c1c1c; --divider-color: rgba(225,225,225,.12); --primary-color: #03a9f4; }
+  h2 { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--secondary-text-color); font-weight: 500; }
+</style>
+<script>
+  // Minimal stand-ins for Home Assistant elements.
+  customElements.define("ha-card", class extends HTMLElement {
+    connectedCallback() {
+      Object.assign(this.style, {
+        display: "block", background: "var(--card-background-color)", borderRadius: "12px",
+        boxShadow: "0 1px 2px rgba(0,0,0,.1), 0 2px 8px rgba(0,0,0,.06)",
+      });
+    }
+  });
+  customElements.define("ha-icon", class extends HTMLElement {
+    connectedCallback() {
+      this.style.display = "inline-flex";
+      this.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M5 11l1.5-4.5h11L19 11m-1.5 5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m-11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3M18.92 6c-.2-.58-.76-1-1.42-1h-11c-.66 0-1.22.42-1.42 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8z"/></svg>';
+    }
+  });
+</script>
+<script src="../dist/leasing-km-card.js"></script>
+</head>
+<body>
+<div class="theme light" id="light"><h2>Hell · Deutsch</h2></div>
+<div class="theme dark" id="dark"><h2>Dunkel · English</h2></div>
+<script>
+  // Sample: km driven per lease month starting 2025-03-01.
+  const monthly = [1180,1140,1450,1610,1510,910,890,1100,1040,1290,1480,1490,1580,1590,1940,2420,940,990,1180,1090,1220,1300,1250,1200];
+  const START = new Date(2025, 2, 1), START_KM = 12, now = new Date();
+  function makeStats(fromDate) {
+    const rows = []; let odo = START_KM;
+    for (let i = 0; i < monthly.length; i++) {
+      const ms = new Date(2025, 2 + i, 1), me = new Date(2025, 3 + i, 1);
+      const days = Math.round((me - ms) / 864e5);
+      for (let d = 0; d < days; d++) {
+        const end = new Date(ms.getFullYear(), ms.getMonth(), d + 2);
+        if (end > now) return { rows, odo };
+        odo += monthly[i] / days;
+        if (end >= fromDate) rows.push({ start: end.getTime() - 864e5, end: end.getTime(), state: Math.round(odo) });
+      }
+    }
+    return { rows, odo };
+  }
+  function hassFor(lang, fromDate, statsEnabled = true) {
+    const { rows, odo } = makeStats(fromDate);
+    return {
+      language: lang, locale: { language: lang }, config: { currency: "EUR" },
+      states: { "sensor.auto_kilometerstand": { state: String(Math.round(odo + 15)), attributes: { unit_of_measurement: "km" } } },
+      callWS: async () => (statsEnabled ? { "sensor.auto_kilometerstand": rows } : {}),
+    };
+  }
+  const base = {
+    type: "custom:leasing-km-card", entity: "sensor.auto_kilometerstand", name: "Leasing",
+    start_date: "2025-03-01", end_date: "2028-02-29", km_per_year: 15000, start_km: START_KM,
+    tolerance: 2500, price_extra_km: 0.08, price_less_km: 0.05,
+  };
+  function add(target, cfg, hass) {
+    const el = document.createElement("leasing-km-card");
+    el.setConfig(cfg); el.hass = hass;
+    document.getElementById(target).appendChild(el);
+  }
+  add("light", base, hassFor("de", START));
+  add("light", { ...base, default_view: "months" }, hassFor("de", START));
+  add("light", { ...base, default_view: "months", name: "Daten erst ab 2026" }, hassFor("de", new Date(2026, 0, 10)));
+  add("dark", base, hassFor("en", START));
+  add("dark", { ...base, default_view: "months" }, hassFor("en", START));
+  add("dark", { ...base, default_view: "months", name: "No statistics", tolerance: 1000 }, hassFor("en", START, false));
+</script>
+</body>
+</html>
