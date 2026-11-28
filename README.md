@@ -76,6 +76,14 @@ default_view: overview        # or: months
 
 Open `dev/index.html` in a browser. It simulates Home Assistant with sample data and shows both views in light and dark theme, in German and English.
 
+### Releasing
+
+1. Set `CARD_VERSION` in `dist/leasing-km-card.js` to the new version and add a section for it to `CHANGELOG.md`.
+2. Merge to `main`.
+3. Push a tag `vX.Y.Z`, or run the **Release** workflow under *Actions* with the version number.
+
+The workflow checks that the version matches the card and the changelog, then creates the GitHub release with `leasing-km-card.js` attached. HACS offers the new version as an update.
+
 ## License
 
 MIT

@@ -4,7 +4,7 @@
  * https://github.com/RainerZufall00/LeasingKM
  */
 (() => {
-  const CARD_VERSION = "0.3.0";
+  const CARD_VERSION = "1.0.0";
   const CARD_TYPE = "leasing-km-card";
   const EDITOR_TYPE = "leasing-km-card-editor";
 
