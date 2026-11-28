@@ -49,7 +49,7 @@ default_view: overview        # or: months
 | `km_per_year` | yes | Contract mileage per year |
 | `start_km` | no | Odometer reading at handover. Use `0` if your sensor counts from the start of the lease. Default `0` |
 | `tolerance` | no | Tolerance in km from your contract. Default `0` |
-| `month_tolerance_percent` | no | Monthly tolerance in % for the month tiles. Default: `tolerance ÷ km_per_year`, e.g. 2,500 km of 25,000 km/year = 10 % |
+| `month_tolerance_percent` | no | Monthly tolerance in % for the month tiles. Default: tolerance ÷ total contract mileage, e.g. 2,500 km over 3 years at 25,000 km/year = 2,500 ÷ 75,000 = 3.33 % |
 | `price_extra_km` | no | Price per excess km |
 | `price_less_km` | no | Price per unused km |
 | `name`, `icon` | no | Card title and icon |
@@ -58,9 +58,9 @@ default_view: overview        # or: months
 ## How it calculates
 
 - **Target today** = mileage per month × elapsed contract months. The current month counts pro rata by days.
-- **Tolerance:** applies in full from the first day and in both directions. Only distance beyond it is charged as excess or refunded as unused kilometres. Whether you have a tolerance, and how much, is set by your lease contract, not by law. 2,500 km is common, but some contracts have more, less or none.
+- **Tolerance:** covers the whole contract, not each year. It applies in full from the first day and in both directions. Only distance beyond it is charged as excess or refunded as unused kilometres. Whether you have a tolerance, and how much, is set by your lease contract, not by law. 2,500 km is common, but some contracts have more, less or none.
 - **Forecast** = average distance per month so far × contract months.
-- **Month tiles:** green if the month's distance is at or below the monthly target, orange if it is above but within the monthly tolerance, red if it is above the monthly tolerance. In the editor, the monthly tolerance is prefilled from your tolerance and yearly mileage and follows changes to them until you enter your own value. Clear the field to go back to the calculated value.
+- **Month tiles:** green if the month's distance is at or below the monthly target, orange if it is above but within the monthly tolerance, red if it is above the monthly tolerance. In the editor, the monthly tolerance is prefilled with your tolerance as a share of the total contract mileage and follows changes to tolerance, mileage and dates until you enter your own value. Clear the field to go back to the calculated value.
 - **Monthly values** come from Home Assistant's long-term statistics. The odometer entity therefore needs a `state_class` (for example `total_increasing` or `measurement`). If it has none, add one in `configuration.yaml`:
 
   ```yaml

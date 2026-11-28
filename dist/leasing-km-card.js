@@ -4,7 +4,7 @@
  * https://github.com/RainerZufall00/LeasingKM
  */
 (() => {
-  const CARD_VERSION = "1.0.0";
+  const CARD_VERSION = "1.0.1";
   const CARD_TYPE = "leasing-km-card";
   const EDITOR_TYPE = "leasing-km-card-editor";
 
@@ -81,7 +81,7 @@
       e_price_less_km: "Preis pro Minderkilometer",
       e_default_view: "Startansicht",
       e_month_tolerance_percent: "Monatstoleranz",
-      h_month_tolerance: "Für die Farben der Monatsansicht. Vorausgefüllt mit Toleranz ÷ Fahrleistung pro Jahr ({p}). Feld leeren, um wieder automatisch zu rechnen.",
+      h_month_tolerance: "Für die Farben der Monatsansicht. Vorausgefüllt mit Toleranz ÷ Gesamtkilometer des Vertrags ({p}). Feld leeren, um wieder automatisch zu rechnen.",
       h_tolerance: "Kilometer, die laut Vertrag über oder unter dem Soll nicht abgerechnet werden.",
       h_price: "Laut Vertrag, z. B. 0,08. Leer lassen, wenn nicht bekannt.",
     },
@@ -144,7 +144,7 @@
       e_price_less_km: "Price per unused km",
       e_default_view: "Start view",
       e_month_tolerance_percent: "Monthly tolerance",
-      h_month_tolerance: "Used for the colours in the months view. Prefilled with tolerance ÷ mileage per year ({p}). Clear the field to calculate it automatically again.",
+      h_month_tolerance: "Used for the colours in the months view. Prefilled with tolerance ÷ total contract mileage ({p}). Clear the field to calculate it automatically again.",
       h_tolerance: "Kilometres above or below target that the contract does not charge or refund.",
       h_price: "From your contract, e.g. 0.08. Leave empty if unknown.",
     },
@@ -191,11 +191,27 @@
   // A single month is judged against its own target: at/below, within the monthly tolerance, above.
   const monthStatusOf = (km, target, pct) =>
     km <= target ? "ok" : km <= target * (1 + pct / 100) ? "warn" : "bad";
-  // Default monthly tolerance: contract tolerance as a share of the yearly mileage.
-  const autoMonthTolerance = (cfg) => {
+  // Contract length in (fractional) months; null if the dates are missing or invalid.
+  const contractMonthsOf = (start, end) => {
+    if (!start || !end) return null;
+    const endExcl = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
+    if (endExcl <= start) return null;
+    let full = 0;
+    while (full < 1200 && addMonths(start, full + 1) <= endExcl) full++;
+    const fa = addMonths(start, full), fb = addMonths(start, full + 1);
+    return full + (endExcl - fa) / (fb - fa);
+  };
+  // Total mileage allowed over the whole contract.
+  const contractKmOf = (cfg) => {
+    const months = contractMonthsOf(parseDate(cfg && cfg.start_date), parseDate(cfg && cfg.end_date));
     const kmYear = Number(cfg && cfg.km_per_year) || 0;
+    return months && kmYear > 0 ? (kmYear / 12) * months : 0;
+  };
+  // Default monthly tolerance: the contract tolerance as a share of the contract's total mileage.
+  const autoMonthTolerance = (cfg) => {
+    const total = contractKmOf(cfg);
     const tol = Math.max(0, Number(cfg && cfg.tolerance) || 0);
-    return kmYear > 0 ? Math.round((tol / kmYear) * 10000) / 100 : 0;
+    return total > 0 ? Math.round((tol / total) * 10000) / 100 : 0;
   };
   const monthToleranceOf = (cfg) => {
     const v = cfg.month_tolerance_percent;
@@ -242,10 +258,7 @@
     const pLess = Math.max(0, Number(cfg.price_less_km) || 0);
     const monthTolPct = monthToleranceOf(cfg);
 
-    let full = 0;
-    while (full < 1200 && addMonths(start, full + 1) <= endExcl) full++;
-    const fa = addMonths(start, full), fb = addMonths(start, full + 1);
-    const contractMonths = full + (endExcl - fa) / (fb - fa);
+    const contractMonths = contractMonthsOf(start, end);
     const tiles = Math.max(1, Math.ceil(contractMonths - 1e-9));
     const perMonth = kmYear / 12;
     const allowed = perMonth * contractMonths;
