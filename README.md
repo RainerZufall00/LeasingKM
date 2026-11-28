@@ -8,8 +8,8 @@ Eine Dashboard-Karte für Home Assistant, die zeigt, ob dein Leasingauto im Kilo
 ## Funktionen
 
 - **Übersicht:** Zwei Ringe zeigen, wie viel der Laufzeit und wie viele der Vertragskilometer verbraucht sind. Dazu kommen die Abweichung vom Soll, das Restbudget pro Monat und eine Hochrechnung bis Vertragsende mit voraussichtlicher Nachzahlung oder Erstattung.
-- **Monate:** Jeder Vertragsmonat ist eine Kachel, eine Zeile pro Vertragsjahr. Ein Klick auf eine Kachel zeigt gefahrene km, Soll und Stand dieses Monats.
-- **Ampel:** Grün heißt auf oder unter dem Soll. Orange heißt über dem Soll, aber innerhalb der Toleranz. Rot heißt mehr als die Toleranz über dem Soll.
+- **Monate:** Jeder Vertragsmonat ist eine Kachel, eine Zeile pro Vertragsjahr. Die Farbe vergleicht die in diesem Monat gefahrenen km mit dem Monats-Soll: grün auf oder unter Soll, orange bis 20 % darüber, rot mehr als 20 % darüber. Ein Klick auf eine Kachel zeigt die Monatswerte und den Gesamtstand am Monatsende.
+- **Gesamtstatus** (oben rechts und in der Übersicht): Grün heißt insgesamt auf oder unter dem Soll. Orange heißt über dem Soll, aber innerhalb der Toleranz. Rot heißt mehr als die Toleranz über dem Soll.
 - Visueller Editor, Deutsch und Englisch, helles und dunkles Theme.
 
 ## Installation über HACS
@@ -68,8 +68,8 @@ default_view: overview   # oder: months
 A Home Assistant dashboard card that shows whether your leased car is on track with its mileage allowance.
 
 - **Overview:** rings for elapsed term and used mileage, deviation from target, budget per month and a forecast for the end of the contract, including the expected charge or refund.
-- **Months:** one tile per contract month, one row per contract year. Select a tile to see that month's distance, target and status.
-- **Colours:** green means on or below target, orange means above target but within your tolerance, red means more than the tolerance above target.
+- **Months:** one tile per contract month, one row per contract year. Each tile compares that month's distance with the monthly target: green at or below, orange up to 20 % above, red more than 20 % above. Select a tile to see the month's values and the overall status at month end.
+- **Overall status:** green means on or below target, orange means above target but within your tolerance, red means more than the tolerance above target.
 
 Install through HACS as a custom repository of type **Dashboard**, then add the card with the visual editor or with the YAML above. The tolerance applies in full from the start and in both directions. Monthly values come from Home Assistant's long-term statistics, so the odometer entity needs a `state_class`. Months without data are estimated and shown hatched.
 

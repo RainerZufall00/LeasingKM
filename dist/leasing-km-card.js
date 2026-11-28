@@ -4,7 +4,7 @@
  * https://github.com/RainerZufall00/LeasingKM
  */
 (() => {
-  const CARD_VERSION = "0.1.0";
+  const CARD_VERSION = "0.2.0";
   const CARD_TYPE = "leasing-km-card";
   const EDITOR_TYPE = "leasing-km-card-editor";
 
@@ -50,12 +50,14 @@
       this_month: "Diesen Monat",
       month_of: "Monat {i} von {n}",
       year: "Jahr {n}",
-      lg_ok: "im Plan",
-      lg_warn: "in Toleranz",
-      lg_bad: "über Toleranz",
+      lg_ok: "unter Soll",
+      lg_warn: "bis 20 % drüber",
+      lg_bad: "mehr als 20 % drüber",
       lg_future: "kommt noch",
       lg_est: "geschätzt",
-      detail: "{km} gefahren · Soll {soll} · Stand {delta}",
+      detail: "{km} gefahren · Soll {soll} · {delta}",
+      overall: "Gesamtstand am Monatsende {delta}",
+      overall_now: "Gesamtstand heute {delta}",
       so_far: "bisher",
       most: "Meiste km: {month} mit {km}",
       hint: "Wähle einen Monat für Details.",
@@ -110,12 +112,14 @@
       this_month: "This month",
       month_of: "Month {i} of {n}",
       year: "Year {n}",
-      lg_ok: "on plan",
-      lg_warn: "within tolerance",
-      lg_bad: "above tolerance",
+      lg_ok: "at or below target",
+      lg_warn: "up to 20% above",
+      lg_bad: "more than 20% above",
       lg_future: "upcoming",
       lg_est: "estimated",
-      detail: "{km} driven · target {soll} · status {delta}",
+      detail: "{km} driven · target {soll} · {delta}",
+      overall: "Overall at month end {delta}",
+      overall_now: "Overall today {delta}",
       so_far: "so far",
       most: "Most driven: {month} with {km}",
       hint: "Select a month for details.",
@@ -180,6 +184,10 @@
 
   // ---------------------------------------------------------------- model
   const statusOf = (delta, tol) => (delta <= 0 ? "ok" : delta <= tol ? "warn" : "bad");
+  // A single month is judged against its own target: at/below, up to 20 % above, more.
+  const MONTH_WARN_RATIO = 0.2;
+  const monthStatusOf = (km, target) =>
+    km <= target ? "ok" : km <= target * (1 + MONTH_WARN_RATIO) ? "warn" : "bad";
 
   /**
    * Builds an odometer lookup from daily statistics.
@@ -245,10 +253,13 @@
       const posEnd = partial ? nowPos : Math.min(i + 1, contractMonths);
       const cum = b.v - startKm;
       const delta = cum - perMonth * posEnd;
+      const km = b.v - a.v;
+      const mTarget = perMonth * (posEnd - i);
       months.push({
-        i, ms, partial,
-        km: b.v - a.v,
-        target: perMonth * (posEnd - i),
+        i, ms, partial, km,
+        target: mTarget,
+        mDelta: km - mTarget,
+        mSt: monthStatusOf(km, mTarget),
         delta,
         st: statusOf(delta, tol),
         est: a.est || b.est,
@@ -349,6 +360,7 @@
     .m.est { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.38) 0 3px, transparent 3px 6px); }
     .m.sel { outline: 2px solid var(--lk-fg); outline-offset: 1px; }
     .detail { font-size: 13px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; border-radius: 8px; padding: 8px 10px; background: var(--lk-track); }
+    .detail .overall { flex-basis: 100%; font-size: 12px; }
     .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
     .dot.ok { background: var(--lk-ok); } .dot.warn { background: var(--lk-warn); } .dot.bad { background: var(--lk-bad); }
     .foot { font-size: 12px; color: var(--lk-muted); border-top: 1px solid var(--lk-line); padding-top: 10px; display: flex; flex-direction: column; gap: 2px; }
@@ -618,8 +630,9 @@
           if (mo.future) {
             tiles += `<div class="m future" title="${full}">${label}</div>`;
           } else {
-            const cls = `m ${mo.st}${mo.est ? " est" : ""}${mo.i === sel ? " sel" : ""}`;
-            tiles += `<button class="${cls}" data-month="${mo.i}" title="${full}: ${esc(f.skm(mo.delta))}" aria-label="${full}: ${esc(f.skm(mo.delta))}">${label}</button>`;
+            const cls = `m ${mo.mSt}${mo.est ? " est" : ""}${mo.i === sel ? " sel" : ""}`;
+            const tip = `${full}: ${esc(f.km(mo.km))} (${esc(f.skm(mo.mDelta))})`;
+            tiles += `<button class="${cls}" data-month="${mo.i}" title="${tip}" aria-label="${tip}">${label}</button>`;
           }
         }
         rows += `<div class="mrow"><span>${t("year", { n: y + 1 })}</span><div class="months">${tiles}</div></div>`;
@@ -627,9 +640,10 @@
 
       const s = m.months[sel];
       const detail = s ? `<div class="detail">
-          <span class="dot ${s.st}"></span>
+          <span class="dot ${s.mSt}"></span>
           <b>${esc(f.monthShort(s.ms))}${s.partial ? ` (${t("so_far")})` : ""}</b>
-          <span class="num">${t("detail", { km: f.km(s.km), soll: f.km(s.target), delta: `<b class="c-${s.st}">${f.skm(s.delta)}</b>` })}${s.est ? ` · ${t("lg_est")}` : ""}</span>
+          <span class="num">${t("detail", { km: f.km(s.km), soll: f.km(s.target), delta: `<b class="c-${s.mSt}">${f.skm(s.mDelta)}</b>` })}${s.est ? ` · ${t("lg_est")}` : ""}</span>
+          <span class="num muted overall">${t(s.partial ? "overall_now" : "overall", { delta: `<b class="c-${s.st}">${f.skm(s.delta)}</b>` })}</span>
         </div>` : "";
 
       const complete = past.filter((x) => !x.partial && !x.est);
