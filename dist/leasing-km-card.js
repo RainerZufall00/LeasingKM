@@ -4,7 +4,7 @@
  * https://github.com/RainerZufall00/LeasingKM
  */
 (() => {
-  const CARD_VERSION = "0.2.0";
+  const CARD_VERSION = "0.3.0";
   const CARD_TYPE = "leasing-km-card";
   const EDITOR_TYPE = "leasing-km-card-editor";
 
@@ -51,8 +51,8 @@
       month_of: "Monat {i} von {n}",
       year: "Jahr {n}",
       lg_ok: "unter Soll",
-      lg_warn: "bis 20 % drüber",
-      lg_bad: "mehr als 20 % drüber",
+      lg_warn: "in Monatstoleranz (bis +{p})",
+      lg_bad: "über Monatstoleranz",
       lg_future: "kommt noch",
       lg_est: "geschätzt",
       detail: "{km} gefahren · Soll {soll} · {delta}",
@@ -80,6 +80,8 @@
       e_price_extra_km: "Preis pro Mehrkilometer",
       e_price_less_km: "Preis pro Minderkilometer",
       e_default_view: "Startansicht",
+      e_month_tolerance_percent: "Monatstoleranz",
+      h_month_tolerance: "Für die Farben der Monatsansicht. Vorausgefüllt mit Toleranz ÷ Fahrleistung pro Jahr ({p}). Feld leeren, um wieder automatisch zu rechnen.",
       h_tolerance: "Kilometer, die laut Vertrag über oder unter dem Soll nicht abgerechnet werden.",
       h_price: "Laut Vertrag, z. B. 0,08. Leer lassen, wenn nicht bekannt.",
     },
@@ -113,8 +115,8 @@
       month_of: "Month {i} of {n}",
       year: "Year {n}",
       lg_ok: "at or below target",
-      lg_warn: "up to 20% above",
-      lg_bad: "more than 20% above",
+      lg_warn: "within monthly tolerance (up to +{p})",
+      lg_bad: "above monthly tolerance",
       lg_future: "upcoming",
       lg_est: "estimated",
       detail: "{km} driven · target {soll} · {delta}",
@@ -141,6 +143,8 @@
       e_price_extra_km: "Price per excess km",
       e_price_less_km: "Price per unused km",
       e_default_view: "Start view",
+      e_month_tolerance_percent: "Monthly tolerance",
+      h_month_tolerance: "Used for the colours in the months view. Prefilled with tolerance ÷ mileage per year ({p}). Clear the field to calculate it automatically again.",
       h_tolerance: "Kilometres above or below target that the contract does not charge or refund.",
       h_price: "From your contract, e.g. 0.08. Leave empty if unknown.",
     },
@@ -184,10 +188,19 @@
 
   // ---------------------------------------------------------------- model
   const statusOf = (delta, tol) => (delta <= 0 ? "ok" : delta <= tol ? "warn" : "bad");
-  // A single month is judged against its own target: at/below, up to 20 % above, more.
-  const MONTH_WARN_RATIO = 0.2;
-  const monthStatusOf = (km, target) =>
-    km <= target ? "ok" : km <= target * (1 + MONTH_WARN_RATIO) ? "warn" : "bad";
+  // A single month is judged against its own target: at/below, within the monthly tolerance, above.
+  const monthStatusOf = (km, target, pct) =>
+    km <= target ? "ok" : km <= target * (1 + pct / 100) ? "warn" : "bad";
+  // Default monthly tolerance: contract tolerance as a share of the yearly mileage.
+  const autoMonthTolerance = (cfg) => {
+    const kmYear = Number(cfg && cfg.km_per_year) || 0;
+    const tol = Math.max(0, Number(cfg && cfg.tolerance) || 0);
+    return kmYear > 0 ? Math.round((tol / kmYear) * 10000) / 100 : 0;
+  };
+  const monthToleranceOf = (cfg) => {
+    const v = cfg.month_tolerance_percent;
+    return v != null && v !== "" && Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : autoMonthTolerance(cfg);
+  };
 
   /**
    * Builds an odometer lookup from daily statistics.
@@ -227,6 +240,7 @@
     const tol = Math.max(0, Number(cfg.tolerance) || 0);
     const pExtra = Math.max(0, Number(cfg.price_extra_km) || 0);
     const pLess = Math.max(0, Number(cfg.price_less_km) || 0);
+    const monthTolPct = monthToleranceOf(cfg);
 
     let full = 0;
     while (full < 1200 && addMonths(start, full + 1) <= endExcl) full++;
@@ -259,7 +273,7 @@
         i, ms, partial, km,
         target: mTarget,
         mDelta: km - mTarget,
-        mSt: monthStatusOf(km, mTarget),
+        mSt: monthStatusOf(km, mTarget, monthTolPct),
         delta,
         st: statusOf(delta, tol),
         est: a.est || b.est,
@@ -286,6 +300,7 @@
       odoNow, driven, target, delta, st: statusOf(delta, tol),
       forecast, fDelta, fSt: statusOf(fDelta, tol), settle,
       monthsLeft, remaining,
+      monthTolPct,
       perMonthNow: monthsLeft > 0 ? Math.max(0, remaining) / monthsLeft : 0,
       timePct: nowPos / contractMonths,
       kmPct: allowed > 0 ? driven / allowed : 0,
@@ -516,6 +531,10 @@
           const r = Math.round(n);
           return `${r > 0 ? "+" : r < 0 ? "−" : "±"}${nf.format(Math.abs(r))} ${unit}`;
         },
+        pctExact: (p) => {
+          const s = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(p);
+          return lang === "de" ? `${s} %` : `${s}%`;
+        },
         pct: (p) => (lang === "de" ? `${Math.round(p * 100)} %` : `${Math.round(p * 100)}%`),
         date: (d) => df.format(d),
         money: (n) => money.format(n),
@@ -662,7 +681,7 @@
         <div class="grid">${rows}</div>
         <div class="legend">
           <span><i style="background:var(--lk-ok)"></i>${t("lg_ok")}</span>
-          <span><i style="background:var(--lk-warn)"></i>${t("lg_warn")}</span>
+          <span><i style="background:var(--lk-warn)"></i>${t("lg_warn", { p: f.pctExact(m.monthTolPct) })}</span>
           <span><i style="background:var(--lk-bad)"></i>${t("lg_bad")}</span>
           <span><i style="background:var(--lk-future)"></i>${t("lg_future")}</span>
           ${anyEst ? `<span><i style="background:var(--lk-muted);background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.45) 0 2px,transparent 2px 4px)"></i>${t("lg_est")}</span>` : ""}
@@ -705,7 +724,10 @@
           { name: "km_per_year", required: true, selector: { number: { min: 0, step: 500, mode: "box", unit_of_measurement: "km" } } },
           { name: "start_km", selector: km },
         ] },
-        { name: "tolerance", selector: km },
+        { type: "grid", name: "", schema: [
+          { name: "tolerance", selector: km },
+          { name: "month_tolerance_percent", selector: { number: { min: 0, max: 100, step: 0.5, mode: "box", unit_of_measurement: "%" } } },
+        ] },
         { type: "grid", name: "", schema: [
           { name: "price_extra_km", selector: price },
           { name: "price_less_km", selector: price },
@@ -725,17 +747,28 @@
         this._form.addEventListener("value-changed", (e) => {
           const config = { ...e.detail.value };
           for (const k of Object.keys(config)) if (config[k] === "" || config[k] == null) delete config[k];
+          // The prefilled monthly tolerance stays automatic until the user actually changes it.
+          const prev = this._config || {};
+          if (prev.month_tolerance_percent == null && config.month_tolerance_percent === autoMonthTolerance(prev)) {
+            delete config.month_tolerance_percent;
+          }
           this._config = config;
           this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
         });
         this.appendChild(this._form);
       }
       this._form.hass = this._hass;
-      this._form.data = this._config;
+      const data = { ...this._config };
+      if (data.month_tolerance_percent == null) data.month_tolerance_percent = autoMonthTolerance(this._config);
+      this._form.data = data;
       this._form.schema = this._schema(t);
       this._form.computeLabel = (s) => t("e_" + s.name);
+      const autoPct = autoMonthTolerance(this._config);
       this._form.computeHelper = (s) =>
-        s.name === "tolerance" ? t("h_tolerance") : s.name.startsWith("price_") ? t("h_price") : undefined;
+        s.name === "tolerance" ? t("h_tolerance")
+          : s.name === "month_tolerance_percent"
+            ? t("h_month_tolerance", { p: `${new Intl.NumberFormat(localeOf(this._hass), { maximumFractionDigits: 2 }).format(autoPct)} %` })
+          : s.name.startsWith("price_") ? t("h_price") : undefined;
     }
   }
 

@@ -1,76 +1,81 @@
 # Leasing KM Card
 
-Eine Dashboard-Karte für Home Assistant, die zeigt, ob dein Leasingauto im Kilometerplan liegt.
-*English below.*
+A Home Assistant dashboard card that shows whether your leased car is on track with its mileage allowance. The card itself is available in English and German and follows the language set in Home Assistant.
 
 ![Screenshot](docs/screenshot.png)
 
-## Funktionen
+## Features
 
-- **Übersicht:** Zwei Ringe zeigen, wie viel der Laufzeit und wie viele der Vertragskilometer verbraucht sind. Dazu kommen die Abweichung vom Soll, das Restbudget pro Monat und eine Hochrechnung bis Vertragsende mit voraussichtlicher Nachzahlung oder Erstattung.
-- **Monate:** Jeder Vertragsmonat ist eine Kachel, eine Zeile pro Vertragsjahr. Die Farbe vergleicht die in diesem Monat gefahrenen km mit dem Monats-Soll: grün auf oder unter Soll, orange bis 20 % darüber, rot mehr als 20 % darüber. Ein Klick auf eine Kachel zeigt die Monatswerte und den Gesamtstand am Monatsende.
-- **Gesamtstatus** (oben rechts und in der Übersicht): Grün heißt insgesamt auf oder unter dem Soll. Orange heißt über dem Soll, aber innerhalb der Toleranz. Rot heißt mehr als die Toleranz über dem Soll.
-- Visueller Editor, Deutsch und Englisch, helles und dunkles Theme.
+- **Overview:** two rings show how much of the lease term and of the contract mileage you have used. Below them: deviation from today's target, remaining budget per month, and a forecast for the end of the contract with the expected charge or refund.
+- **Months:** one tile per contract month, one row per contract year. Each tile compares the distance driven in that month with the monthly target. Select a tile to see the month's values and the overall status at month end.
+- **Overall status** (top right and in the overview): green means on or below target, orange means above target but within your tolerance, red means more than the tolerance above target.
+- Visual editor, light and dark theme.
 
-## Installation über HACS
+## Installation
 
-1. HACS → Menü oben rechts → **Benutzerdefinierte Repositories**
-2. URL `https://github.com/RainerZufall00/LeasingKM` eintragen, Typ **Dashboard**
-3. „Leasing KM Card“ installieren und den Browser neu laden
+### HACS
 
-Manuell: `dist/leasing-km-card.js` nach `config/www/` kopieren und unter *Einstellungen → Dashboards → Ressourcen* als `/local/leasing-km-card.js` (JavaScript-Modul) eintragen.
+1. Open HACS, then the menu in the top right corner, then **Custom repositories**.
+2. Add `https://github.com/RainerZufall00/LeasingKM` with type **Dashboard**.
+3. Install "Leasing KM Card" and reload your browser.
 
-## Konfiguration
+### Manual
 
-Die Karte lässt sich komplett im visuellen Editor einrichten. In YAML:
+Copy `dist/leasing-km-card.js` to `config/www/` and add `/local/leasing-km-card.js` as a JavaScript module under *Settings → Dashboards → Resources*.
+
+## Configuration
+
+Everything can be set in the visual editor. In YAML:
 
 ```yaml
 type: custom:leasing-km-card
-entity: sensor.auto_kilometerstand
+entity: sensor.car_odometer
 name: Leasing
 start_date: "2025-03-01"
 end_date: "2028-02-29"
 km_per_year: 15000
 start_km: 12
 tolerance: 2500
+month_tolerance_percent: 10   # optional, see below
 price_extra_km: 0.08
 price_less_km: 0.05
-default_view: overview   # oder: months
+default_view: overview        # or: months
 ```
 
-| Option | Pflicht | Beschreibung |
+| Option | Required | Description |
 |---|---|---|
-| `entity` | ja | Sensor mit dem aktuellen Kilometerstand |
-| `start_date` / `end_date` | ja | Leasingbeginn und -ende (`JJJJ-MM-TT`, Ende inklusive) |
-| `km_per_year` | ja | Vertragliche Fahrleistung pro Jahr |
-| `start_km` | nein | Kilometerstand bei Übernahme (Standard 0) |
-| `tolerance` | nein | Toleranz in km laut Vertrag (Standard 0) |
-| `price_extra_km` | nein | Preis pro Mehrkilometer |
-| `price_less_km` | nein | Preis pro Minderkilometer |
-| `name`, `icon` | nein | Titel und Symbol der Karte |
-| `default_view` | nein | `overview` oder `months` |
+| `entity` | yes | Sensor with the car's current odometer reading |
+| `start_date` / `end_date` | yes | Lease start and end (`YYYY-MM-DD`, end date inclusive) |
+| `km_per_year` | yes | Contract mileage per year |
+| `start_km` | no | Odometer reading at handover. Use `0` if your sensor counts from the start of the lease. Default `0` |
+| `tolerance` | no | Tolerance in km from your contract. Default `0` |
+| `month_tolerance_percent` | no | Monthly tolerance in % for the month tiles. Default: `tolerance ÷ km_per_year`, e.g. 2,500 km of 25,000 km/year = 10 % |
+| `price_extra_km` | no | Price per excess km |
+| `price_less_km` | no | Price per unused km |
+| `name`, `icon` | no | Card title and icon |
+| `default_view` | no | `overview` or `months` |
 
-## Wie gerechnet wird
+## How it calculates
 
-- **Soll heute** = Fahrleistung pro Monat × vergangene Vertragsmonate (der laufende Monat anteilig nach Tagen).
-- **Toleranz:** Die Toleranz gilt von Anfang an in voller Höhe und in beide Richtungen. Erst was darüber hinausgeht, wird als Mehr- oder Minderkilometer abgerechnet. Ob und wie viel Toleranz du hast, steht in deinem Leasingvertrag. Eine gesetzliche Vorgabe gibt es nicht. Üblich sind 2.500 km, manche Verträge haben mehr, weniger oder gar keine.
-- **Hochrechnung** = bisheriger Durchschnitt pro Monat × Vertragsmonate.
-- **Monatswerte** kommen aus der Langzeitstatistik von Home Assistant. Dafür braucht die Entität eine `state_class` (z. B. `total_increasing` oder `measurement`). Monate, für die keine Daten vorliegen (etwa vor dem Einrichten der Integration), werden linear zwischen Start-km und dem ersten bekannten Wert geschätzt und schraffiert dargestellt.
+- **Target today** = mileage per month × elapsed contract months. The current month counts pro rata by days.
+- **Tolerance:** applies in full from the first day and in both directions. Only distance beyond it is charged as excess or refunded as unused kilometres. Whether you have a tolerance, and how much, is set by your lease contract, not by law. 2,500 km is common, but some contracts have more, less or none.
+- **Forecast** = average distance per month so far × contract months.
+- **Month tiles:** green if the month's distance is at or below the monthly target, orange if it is above but within the monthly tolerance, red if it is above the monthly tolerance. In the editor, the monthly tolerance is prefilled from your tolerance and yearly mileage and follows changes to them until you enter your own value. Clear the field to go back to the calculated value.
+- **Monthly values** come from Home Assistant's long-term statistics. The odometer entity therefore needs a `state_class` (for example `total_increasing` or `measurement`). If it has none, add one in `configuration.yaml`:
 
-## Entwicklung
+  ```yaml
+  homeassistant:
+    customize:
+      sensor.car_odometer:
+        state_class: total_increasing
+  ```
 
-`dev/index.html` im Browser öffnen. Die Seite simuliert Home Assistant mit Beispieldaten und zeigt beide Ansichten in hell und dunkel.
+  Months without data, for example before the integration was set up, are estimated linearly between the start reading and the first known value and are shown hatched.
 
----
+## Development
 
-## English
+Open `dev/index.html` in a browser. It simulates Home Assistant with sample data and shows both views in light and dark theme, in German and English.
 
-A Home Assistant dashboard card that shows whether your leased car is on track with its mileage allowance.
+## License
 
-- **Overview:** rings for elapsed term and used mileage, deviation from target, budget per month and a forecast for the end of the contract, including the expected charge or refund.
-- **Months:** one tile per contract month, one row per contract year. Each tile compares that month's distance with the monthly target: green at or below, orange up to 20 % above, red more than 20 % above. Select a tile to see the month's values and the overall status at month end.
-- **Overall status:** green means on or below target, orange means above target but within your tolerance, red means more than the tolerance above target.
-
-Install through HACS as a custom repository of type **Dashboard**, then add the card with the visual editor or with the YAML above. The tolerance applies in full from the start and in both directions. Monthly values come from Home Assistant's long-term statistics, so the odometer entity needs a `state_class`. Months without data are estimated and shown hatched.
-
-License: MIT
+MIT
